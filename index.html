@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snake garden</title>
+<meta name="claude:search" content="A browser Snake game set in a dark green garden, where you steer a snake to eat berries without hitting the wall or yourself. Play with arrow keys, WASD, swipes or on-screen arrows, with score, best score, pause and restart.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Layout: header, then board with score bar and controls, how-to-play, footer. One committed dark garden theme. */
+:root {
+  color-scheme: dark;
+  --soil: #10201a;
+  --bed: #172e24;
+  --bed-alt: #1a3429;
+  --leaf: #b8e04a;
+  --berry: #ff5d73;
+  --paper: #eef5e4;
+  --muted: #9db5a4;
+  --display: "Silkscreen", "Courier New", monospace;
+  --body: "Figtree", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--soil);
+  color: var(--paper);
+  font: 400 1rem/1.55 var(--body);
+}
+header, main, footer { width: min(100% - 32px, 520px); margin-inline: auto; }
+header { padding-block: 20px 12px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+h1 { margin: 0; font: 700 1.7rem/1.2 var(--display); color: var(--leaf); }
+nav a { color: var(--muted); }
+nav a:hover { color: var(--paper); }
+main { flex: 1; }
+.scores { display: flex; gap: 28px; margin-bottom: 8px; }
+.scores div { display: flex; align-items: baseline; gap: 8px; color: var(--muted); }
+.scores strong { font: 700 1.5rem var(--display); color: var(--paper); font-variant-numeric: tabular-nums; }
+.board { position: relative; width: 100%; max-width: 70vh; min-width: min(100%, 260px); margin-inline: auto; aspect-ratio: 1; border: 3px solid var(--leaf); border-radius: 10px; overflow: hidden; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; text-align: center; background: rgb(16 32 26 / .78); touch-action: none; }
+.overlay[hidden] { display: none; }
+.overlay h2 { margin: 0; font: 700 1.6rem var(--display); }
+.overlay p { margin: 0; }
+button {
+  font: 600 1rem var(--body);
+  color: var(--paper);
+  background: var(--bed-alt);
+  border: 1px solid #3d6350;
+  border-radius: 8px;
+  padding: 10px 18px;
+  min-height: 44px;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+button:hover { border-color: var(--leaf); }
+button:active { background: #27503d; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--paper); outline-offset: 2px; }
+button.primary { background: var(--leaf); border-color: var(--leaf); color: var(--soil); }
+button:disabled { opacity: .45; cursor: default; }
+.actions { display: flex; gap: 10px; margin-top: 12px; }
+.actions button { flex: 1; }
+.pad { display: none; grid-template-columns: repeat(3, 72px); grid-template-rows: repeat(2, 56px); gap: 8px; justify-content: center; margin-top: 12px; }
+.pad button { font-size: 1.3rem; padding: 0; touch-action: none; }
+.pad [data-dir="up"] { grid-area: 1 / 2; }
+.pad [data-dir="left"] { grid-area: 2 / 1; }
+.pad [data-dir="down"] { grid-area: 2 / 2; }
+.pad [data-dir="right"] { grid-area: 2 / 3; }
+@media (pointer: coarse), (max-width: 600px) { .pad { display: grid; } }
+section { margin-top: 32px; border-top: 1px solid #2c4a3b; padding-top: 16px; }
+section h2 { margin: 0 0 8px; font: 400 1.15rem var(--display); color: var(--leaf); }
+section ul { margin: 0; padding-left: 20px; }
+kbd { font: 400 .85em var(--display); border: 1px solid #3d6350; border-radius: 4px; padding: 1px 5px; }
+footer { padding-block: 28px 20px; color: var(--muted); font-size: .875rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Snake garden</h1>
+  <nav><a href="#how-to-play">How to play</a></nav>
+</header>
+
+<main>
+  <div class="scores">
+    <div>Score <strong id="score">0</strong></div>
+    <div>Best <strong id="best">0</strong></div>
+  </div>
+
+  <div class="board">
+    <canvas id="game" aria-label="Snake game board"></canvas>
+    <div class="overlay" id="overlay">
+      <h2 id="title" aria-live="polite">Ready?</h2>
+      <p id="message">Press an arrow key, swipe, or tap Start.</p>
+      <button type="button" class="primary" id="go">Start</button>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button type="button" id="pause" disabled>Pause</button>
+    <button type="button" id="restart">Restart</button>
+  </div>
+
+  <div class="pad" aria-label="Direction buttons">
+    <button type="button" data-dir="up" aria-label="Up">&#9650;</button>
+    <button type="button" data-dir="left" aria-label="Left">&#9664;</button>
+    <button type="button" data-dir="down" aria-label="Down">&#9660;</button>
+    <button type="button" data-dir="right" aria-label="Right">&#9654;</button>
+  </div>
+
+  <section id="how-to-play">
+    <h2>How to play</h2>
+    <ul>
+      <li>Steer with the <kbd>arrows</kbd> or <kbd>WASD</kbd>. On a phone, swipe the board or tap the arrow buttons.</li>
+      <li>Eat berries to grow. Each one is worth a point, and the snake speeds up a little.</li>
+      <li>Hitting the wall or your own tail ends the game.</li>
+      <li><kbd>Space</kbd> or <kbd>P</kbd> pauses. <kbd>R</kbd> restarts.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>Snake garden. Your best score is saved in this browser only.</footer>
+
+<script>
+const SIZE = 20;
+const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const KEYS = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right' };
+const BEST_KEY = 'snake-garden-best';
+
+const $ = id => document.getElementById(id);
+const canvas = $('game');
+const ctx = canvas.getContext('2d');
+
+let snake, dir, queue, berry, score, best = 0, mode, timer = null;
+
+try { best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch (e) {}
+
+function reset() {
+  stop();
+  snake = [[8, 10], [7, 10], [6, 10]];
+  dir = 'right';
+  queue = [];
+  score = 0;
+  berry = [13, 10];
+  mode = 'ready';
+  render();
+}
+
+function placeBerry() {
+  const free = [];
+  for (let y = 0; y < SIZE; y++)
+    for (let x = 0; x < SIZE; x++)
+      if (!snake.some(p => p[0] === x && p[1] === y)) free.push([x, y]);
+  return free.length ? free[Math.floor(Math.random() * free.length)] : null;
+}
+
+const delay = () => Math.max(70, 150 - score * 3);
+function stop() { clearTimeout(timer); timer = null; }
+function schedule() { stop(); timer = setTimeout(step, delay()); }
+
+function play() {
+  if (mode === 'over' || mode === 'won') reset();
+  mode = 'playing';
+  schedule();
+  render();
+}
+
+function pause() {
+  if (mode !== 'playing') return;
+  mode = 'paused';
+  stop();
+  render();
+}
+
+function restart() { reset(); play(); }
+
+function turn(next) {
+  if (mode === 'over' || mode === 'won' || mode === 'paused') return;
+  // Compare with the last queued turn so two quick presses cannot reverse the snake.
+  const last = queue.length ? queue[queue.length - 1] : dir;
+  const reverses = DIRS[next][0] === -DIRS[last][0] && DIRS[next][1] === -DIRS[last][1];
+  if (!reverses && next !== last && queue.length < 2) queue.push(next);
+  if (mode === 'ready' && !reverses) play();
+}
+
+function step() {
+  if (queue.length) dir = queue.shift();
+  const head = [snake[0][0] + DIRS[dir][0], snake[0][1] + DIRS[dir][1]];
+  const eats = berry && head[0] === berry[0] && head[1] === berry[1];
+  // The tail moves out of the way on this step unless the snake is growing.
+  const body = eats ? snake : snake.slice(0, -1);
+  if (head[0] < 0 || head[1] < 0 || head[0] >= SIZE || head[1] >= SIZE ||
+      body.some(p => p[0] === head[0] && p[1] === head[1])) return end('over');
+
+  snake = [head, ...body];
+  if (eats) {
+    score++;
+    saveBest();
+    berry = placeBerry();
+    if (!berry) return end('won');
+  }
+  schedule();
+  render();
+}
+
+let newBest = false;
+function saveBest() {
+  if (score <= best) return;
+  best = score;
+  newBest = true;
+  try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) {}
+}
+
+function end(result) {
+  mode = result;
+  stop();
+  render();
+}
+
+function render() {
+  $('score').textContent = score;
+  $('best').textContent = best;
+  $('pause').disabled = !(mode === 'playing' || mode === 'paused');
+  $('pause').textContent = mode === 'paused' ? 'Resume' : 'Pause';
+  $('overlay').hidden = mode === 'playing';
+  if (mode !== 'playing') {
+    const points = score === 1 ? '1 point' : score + ' points';
+    const text = {
+      ready: ['Ready?', 'Press an arrow key, swipe, or tap Start.', 'Start'],
+      paused: ['Paused', 'Press Space or tap Resume.', 'Resume'],
+      over: ['Game over', 'You scored ' + points + (newBest ? '. New best!' : '.'), 'Play again'],
+      won: ['You win', 'The garden is full. ' + points + '.', 'Play again']
+    }[mode];
+    $('title').textContent = text[0];
+    $('message').textContent = text[1];
+    $('go').textContent = text[2];
+  }
+  if (mode === 'ready') newBest = false;
+  draw();
+}
+
+function draw() {
+  const cell = canvas.width / SIZE;
+  const style = getComputedStyle(document.documentElement);
+  const color = name => style.getPropertyValue(name).trim();
+
+  for (let y = 0; y < SIZE; y++)
+    for (let x = 0; x < SIZE; x++) {
+      ctx.fillStyle = color((x + y) % 2 ? '--bed' : '--bed-alt');
+      ctx.fillRect(Math.floor(x * cell), Math.floor(y * cell), Math.ceil(cell), Math.ceil(cell));
+    }
+
+  if (berry) {
+    const cx = (berry[0] + .5) * cell, cy = (berry[1] + .5) * cell;
+    ctx.fillStyle = color('--berry');
+    ctx.beginPath(); ctx.arc(cx, cy + cell * .05, cell * .36, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = color('--leaf');
+    ctx.beginPath(); ctx.ellipse(cx + cell * .14, cy - cell * .34, cell * .18, cell * .09, -.6, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Body is one thick rounded line through the cell centers.
+  ctx.strokeStyle = color('--leaf');
+  ctx.lineWidth = cell * .76;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.beginPath();
+  snake.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo']((p[0] + .5) * cell, (p[1] + .5) * cell));
+  ctx.stroke();
+
+  const [dx, dy] = DIRS[dir];
+  const hx = (snake[0][0] + .5) * cell, hy = (snake[0][1] + .5) * cell;
+  ctx.fillStyle = color('--soil');
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(hx + dx * cell * .12 - dy * side * cell * .18, hy + dy * cell * .12 + dx * side * cell * .18, cell * .09, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function resize() {
+  const px = Math.round(canvas.clientWidth * (window.devicePixelRatio || 1));
+  if (px && canvas.width !== px) canvas.width = canvas.height = px;
+  draw();
+}
+
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const key = e.key.toLowerCase();
+  if (KEYS[key]) { e.preventDefault(); turn(KEYS[key]); return; }
+  // A focused button or link handles Space and Enter itself.
+  const onControl = e.target.closest && e.target.closest('button, a');
+  if (key === 'r') restart();
+  else if (key === 'p' || ((key === ' ' || key === 'enter') && !onControl)) {
+    e.preventDefault();
+    if (e.repeat) return;
+    mode === 'playing' ? pause() : play();
+  }
+});
+
+// Blur after clicks so Space keeps meaning pause, not "press that button again".
+function onClick(id, action) {
+  $(id).addEventListener('click', e => { action(); if (e.detail) e.currentTarget.blur(); });
+}
+onClick('go', play);
+onClick('pause', () => mode === 'playing' ? pause() : play());
+onClick('restart', restart);
+
+document.querySelectorAll('.pad button').forEach(button => {
+  button.addEventListener('pointerdown', e => { e.preventDefault(); turn(button.dataset.dir); });
+  // Keyboard activation (pointer presses have detail > 0 and are handled above).
+  button.addEventListener('click', e => { if (!e.detail) turn(button.dataset.dir); });
+});
+
+// Swipe anywhere on the board; the turn fires as soon as the finger has moved far enough.
+let start = null;
+const board = document.querySelector('.board');
+board.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'mouse' && !e.target.closest('button')) start = [e.clientX, e.clientY];
+});
+board.addEventListener('pointermove', e => {
+  if (!start) return;
+  const dx = e.clientX - start[0], dy = e.clientY - start[1];
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+  start = [e.clientX, e.clientY];
+});
+addEventListener('pointerup', () => start = null);
+addEventListener('pointercancel', () => start = null);
+
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+addEventListener('blur', pause);
+new ResizeObserver(resize).observe(canvas);
+
+reset();
+resize();
+
+// Keep a game in progress if the hosting page reloads with a new version.
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ snake, dir, berry, score, mode }));
+const restore = data => {
+  if (!data?.snake) return;
+  stop();
+  ({ snake, dir, berry, score } = data);
+  queue = [];
+  mode = data.mode === 'playing' ? 'paused' : data.mode;
+  render();
+};
+hot?.ready ? hot.ready(restore) : restore(hot?.data);
+</script>
+</body>
+</html>
