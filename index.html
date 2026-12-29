@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Snake garden</title>
-<meta name="claude:search" content="A browser Snake game set in a dark green garden, where you steer a snake to eat berries without hitting the wall or yourself. Play with arrow keys, WASD, swipes or on-screen arrows, with score, best score, pause and restart.">
+<meta name="claude:search" content="A browser Snake game set in a dark green garden, where you steer a snake to eat berries without hitting the wall or yourself. Play with arrow keys, WASD, swipes or on-screen arrows, with menus for speed, wall rules and snake color, a high score table, pause and restart.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
@@ -16,6 +16,9 @@
   --bed: #172e24;
   --bed-alt: #1a3429;
   --leaf: #b8e04a;
+  --snake: #b8e04a;
+  --panel: #152920;
+  --line: #2c4a3b;
   --berry: #ff5d73;
   --paper: #eef5e4;
   --muted: #9db5a4;
@@ -32,16 +35,25 @@ body {
   color: var(--paper);
   font: 400 1rem/1.55 var(--body);
 }
-header, main, footer { width: min(100% - 32px, 520px); margin-inline: auto; }
-header { padding-block: 20px 12px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
-h1 { margin: 0; font: 700 1.7rem/1.2 var(--display); color: var(--leaf); }
-nav a { color: var(--muted); }
+.bar { border-bottom: 1px solid var(--line); background: var(--panel); }
+.wrap { width: min(100% - 32px, 940px); margin-inline: auto; }
+.bar .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-block: 10px; }
+h1 { margin: 0; font: 700 1.4rem/1.2 var(--display); color: var(--leaf); }
+nav { display: flex; gap: 4px; }
+nav a { color: var(--muted); text-decoration: none; padding: 8px 12px; border-radius: 8px; font-weight: 600; }
 nav a:hover { color: var(--paper); }
-main { flex: 1; }
-.scores { display: flex; gap: 28px; margin-bottom: 8px; }
-.scores div { display: flex; align-items: baseline; gap: 8px; color: var(--muted); }
-.scores strong { font: 700 1.5rem var(--display); color: var(--paper); font-variant-numeric: tabular-nums; }
-.board { position: relative; width: 100%; max-width: 70vh; min-width: min(100%, 260px); margin-inline: auto; aspect-ratio: 1; border: 3px solid var(--leaf); border-radius: 10px; overflow: hidden; }
+nav a[aria-current="page"] { background: var(--leaf); color: var(--soil); }
+main { flex: 1; padding-block: 20px; }
+.view[hidden] { display: none; }
+.play { display: grid; grid-template-columns: minmax(0, 1fr) 260px; grid-template-areas: "board stats" "board actions" "board info" "board pad"; grid-template-rows: auto auto auto 1fr; gap: 12px 20px; }
+.scores { grid-area: stats; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.scores div, .info, .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+.scores div { display: flex; flex-direction: column; color: var(--muted); }
+.scores strong { font: 700 2rem var(--display); color: var(--paper); font-variant-numeric: tabular-nums; }
+.info { grid-area: info; margin: 0; display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 6px; }
+.info dt { color: var(--muted); }
+.info dd { margin: 0; text-align: right; font-weight: 600; }
+.board { grid-area: board; align-self: start; position: relative; width: 100%; max-width: calc(100vh - 150px); min-width: min(100%, 260px); margin-inline: auto; aspect-ratio: 1; border: 3px solid var(--leaf); border-radius: 10px; overflow: hidden; }
 canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; text-align: center; background: rgb(16 32 26 / .78); touch-action: none; }
 .overlay[hidden] { display: none; }
@@ -65,29 +77,54 @@ button:active { background: #27503d; }
 button:focus-visible, a:focus-visible { outline: 3px solid var(--paper); outline-offset: 2px; }
 button.primary { background: var(--leaf); border-color: var(--leaf); color: var(--soil); }
 button:disabled { opacity: .45; cursor: default; }
-.actions { display: flex; gap: 10px; margin-top: 12px; }
+.actions { grid-area: actions; display: flex; gap: 10px; }
 .actions button { flex: 1; }
-.pad { display: none; grid-template-columns: repeat(3, 72px); grid-template-rows: repeat(2, 56px); gap: 8px; justify-content: center; margin-top: 12px; }
+.pad { display: none; grid-template-columns: repeat(3, 72px); grid-template-rows: repeat(2, 56px); gap: 8px; justify-content: center; grid-area: pad; }
 .pad button { font-size: 1.3rem; padding: 0; touch-action: none; }
 .pad [data-dir="up"] { grid-area: 1 / 2; }
 .pad [data-dir="left"] { grid-area: 2 / 1; }
 .pad [data-dir="down"] { grid-area: 2 / 2; }
 .pad [data-dir="right"] { grid-area: 2 / 3; }
-@media (pointer: coarse), (max-width: 600px) { .pad { display: grid; } }
-section { margin-top: 32px; border-top: 1px solid #2c4a3b; padding-top: 16px; }
-section h2 { margin: 0 0 8px; font: 400 1.15rem var(--display); color: var(--leaf); }
-section ul { margin: 0; padding-left: 20px; }
+@media (pointer: coarse), (max-width: 700px) { .pad { display: grid; } }
+@media (max-width: 700px) {
+  .play { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stats" "board" "actions" "pad" "info"; grid-template-rows: none; }
+  .board { max-width: 100%; }
+  .scores div { flex-direction: row; align-items: baseline; justify-content: space-between; padding-block: 6px; }
+  .scores strong { font-size: 1.4rem; }
+  .bar .wrap { justify-content: center; }
+}
+.card { max-width: 560px; margin-inline: auto; padding: 20px; }
+.card h2 { margin: 0 0 12px; font: 700 1.3rem var(--display); color: var(--leaf); }
+.card ul { margin: 0; padding-left: 20px; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 400; }
+fieldset { border: 0; padding: 0; margin: 0 0 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+legend { padding: 0; margin-bottom: 6px; color: var(--muted); }
+fieldset label { cursor: pointer; }
+fieldset input { position: absolute; opacity: 0; }
+fieldset span { display: block; padding: 10px 16px; border: 1px solid #3d6350; border-radius: 8px; background: var(--bed-alt); }
+fieldset input:checked + span { background: var(--leaf); border-color: var(--leaf); color: var(--soil); font-weight: 600; }
+fieldset input:focus-visible + span { outline: 3px solid var(--paper); outline-offset: 2px; }
 kbd { font: 400 .85em var(--display); border: 1px solid #3d6350; border-radius: 4px; padding: 1px 5px; }
-footer { padding-block: 28px 20px; color: var(--muted); font-size: .875rem; }
+footer { text-align: center; padding-block: 16px; color: var(--muted); font-size: .875rem; }
 </style>
 </head>
 <body>
-<header>
-  <h1>Snake garden</h1>
-  <nav><a href="#how-to-play">How to play</a></nav>
+<header class="bar">
+  <div class="wrap">
+    <h1>Snake garden</h1>
+    <nav aria-label="Main">
+      <a href="#play">Play</a>
+      <a href="#scores">Scores</a>
+      <a href="#how-to-play">Help</a>
+      <a href="#options">Options</a>
+    </nav>
+  </div>
 </header>
 
-<main>
+<main class="wrap">
+<div class="view play" data-view="play">
   <div class="scores">
     <div>Score <strong id="score">0</strong></div>
     <div>Best <strong id="best">0</strong></div>
@@ -114,24 +151,66 @@ footer { padding-block: 28px 20px; color: var(--muted); font-size: .875rem; }
     <button type="button" data-dir="right" aria-label="Right">&#9654;</button>
   </div>
 
-  <section id="how-to-play">
-    <h2>How to play</h2>
+  <dl class="info">
+    <dt>Speed</dt><dd id="info-speed"></dd>
+    <dt>Walls</dt><dd id="info-walls"></dd>
+    <dt>Length</dt><dd id="info-length"></dd>
+  </dl>
+</div>
+
+<section class="view card" data-view="scores" hidden>
+  <h2>Top scores</h2>
+  <p id="no-scores">No games finished yet. Play one and it will show up here.</p>
+  <table id="table" hidden>
+    <thead><tr><th>Rank</th><th>Score</th><th>Speed</th><th>Walls</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</section>
+
+<section class="view card" data-view="how-to-play" hidden>
+  <h2>How to play</h2>
     <ul>
       <li>Steer with the <kbd>arrows</kbd> or <kbd>WASD</kbd>. On a phone, swipe the board or tap the arrow buttons.</li>
       <li>Eat berries to grow. Each one is worth a point, and the snake speeds up a little.</li>
-      <li>Hitting the wall or your own tail ends the game.</li>
+      <li>Hitting your own tail ends the game. So does hitting a wall, unless you set walls to wrap around.</li>
       <li><kbd>Space</kbd> or <kbd>P</kbd> pauses. <kbd>R</kbd> restarts.</li>
     </ul>
-  </section>
+</section>
+
+<section class="view card" data-view="options" hidden>
+  <h2>Options</h2>
+  <form id="options">
+    <fieldset><legend>Speed</legend>
+        <label><input type="radio" id="speed-chill" name="speed" value="chill"><span>Chill</span></label>
+        <label><input type="radio" id="speed-normal" name="speed" value="normal" checked><span>Normal</span></label>
+        <label><input type="radio" id="speed-fast" name="speed" value="fast"><span>Fast</span></label>
+    </fieldset>
+    <fieldset><legend>Walls</legend>
+        <label><input type="radio" id="walls-solid" name="walls" value="solid" checked><span>Solid</span></label>
+        <label><input type="radio" id="walls-wrap" name="walls" value="wrap"><span>Wrap around</span></label>
+    </fieldset>
+    <fieldset><legend>Snake color</legend>
+        <label><input type="radio" id="color-lime" name="color" value="lime" checked><span>Lime</span></label>
+        <label><input type="radio" id="color-amber" name="color" value="amber"><span>Amber</span></label>
+        <label><input type="radio" id="color-sky" name="color" value="sky"><span>Sky</span></label>
+    </fieldset>
+  </form>
+  <p>Changing speed or walls starts a new game.</p>
+</section>
 </main>
 
-<footer>Snake garden. Your best score is saved in this browser only.</footer>
+<footer>Snake garden. Scores and options are saved in this browser only.</footer>
 
 <script>
 const SIZE = 20;
 const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const KEYS = { arrowup: 'up', w: 'up', arrowdown: 'down', s: 'down', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right' };
 const BEST_KEY = 'snake-garden-best';
+const SCORES_KEY = 'snake-garden-scores';
+const OPTIONS_KEY = 'snake-garden-options';
+const SPEEDS = { chill: [200, 110, 'Chill'], normal: [150, 70, 'Normal'], fast: [100, 55, 'Fast'] };
+const COLORS = { lime: '#b8e04a', amber: '#ffc04d', sky: '#6fd3ff' };
+const WALLS = { solid: 'Solid', wrap: 'Wrap around' };
 
 const $ = id => document.getElementById(id);
 const canvas = $('game');
@@ -139,7 +218,22 @@ const ctx = canvas.getContext('2d');
 
 let snake, dir, queue, berry, score, best = 0, mode, timer = null;
 
-try { best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch (e) {}
+let options = { speed: 'normal', walls: 'solid', color: 'lime' };
+let topScores = [];
+
+const load = key => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
+const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} };
+best = Number(load(BEST_KEY)) || 0;
+const savedScores = load(SCORES_KEY);
+if (Array.isArray(savedScores)) topScores = savedScores.filter(r => r && SPEEDS[r.speed] && WALLS[r.walls]);
+const savedOptions = load(OPTIONS_KEY) || {};
+for (const [name, table] of [['speed', SPEEDS], ['walls', WALLS], ['color', COLORS]])
+  if (table[savedOptions[name]]) options[name] = savedOptions[name];
+
+function applyOptions() {
+  for (const name in options) $(name + '-' + options[name]).checked = true;
+  document.documentElement.style.setProperty('--snake', COLORS[options.color]);
+}
 
 function reset() {
   stop();
@@ -160,7 +254,10 @@ function placeBerry() {
   return free.length ? free[Math.floor(Math.random() * free.length)] : null;
 }
 
-const delay = () => Math.max(70, 150 - score * 3);
+const delay = () => {
+  const [from, fastest] = SPEEDS[options.speed];
+  return Math.max(fastest, from - score * 3);
+};
 function stop() { clearTimeout(timer); timer = null; }
 function schedule() { stop(); timer = setTimeout(step, delay()); }
 
@@ -192,6 +289,10 @@ function turn(next) {
 function step() {
   if (queue.length) dir = queue.shift();
   const head = [snake[0][0] + DIRS[dir][0], snake[0][1] + DIRS[dir][1]];
+  if (options.walls === 'wrap') {
+    head[0] = (head[0] + SIZE) % SIZE;
+    head[1] = (head[1] + SIZE) % SIZE;
+  }
   const eats = berry && head[0] === berry[0] && head[1] === berry[1];
   // The tail moves out of the way on this step unless the snake is growing.
   const body = eats ? snake : snake.slice(0, -1);
@@ -214,18 +315,56 @@ function saveBest() {
   if (score <= best) return;
   best = score;
   newBest = true;
-  try { localStorage.setItem(BEST_KEY, String(best)); } catch (e) {}
+  save(BEST_KEY, best);
 }
 
 function end(result) {
   mode = result;
   stop();
+  record();
   render();
+}
+
+function record() {
+  if (!score) return;
+  topScores.push({ score, speed: options.speed, walls: options.walls });
+  topScores = topScores.sort((a, b) => b.score - a.score).slice(0, 5);
+  save(SCORES_KEY, topScores);
+  renderScores();
+}
+
+function renderScores() {
+  $('no-scores').hidden = topScores.length > 0;
+  $('table').hidden = !topScores.length;
+  $('table').tBodies[0].replaceChildren(...topScores.map((r, i) => {
+    const row = document.createElement('tr');
+    for (const text of [i + 1, Number(r.score), SPEEDS[r.speed][2], WALLS[r.walls]])
+      row.insertCell().textContent = text;
+    return row;
+  }));
+}
+
+const viewName = () => {
+  const name = location.hash.slice(1);
+  return document.querySelector('[data-view="' + CSS.escape(name) + '"]') ? name : 'play';
+};
+
+function showView() {
+  const name = viewName();
+  if (name !== 'play') pause();
+  document.querySelectorAll('.view').forEach(v => v.hidden = v.dataset.view !== name);
+  document.querySelectorAll('nav a').forEach(a =>
+    a.hash === '#' + name ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  scrollTo(0, 0);
+  if (name === 'play') resize();
 }
 
 function render() {
   $('score').textContent = score;
   $('best').textContent = best;
+  $('info-speed').textContent = SPEEDS[options.speed][2];
+  $('info-walls').textContent = WALLS[options.walls];
+  $('info-length').textContent = snake.length;
   $('pause').disabled = !(mode === 'playing' || mode === 'paused');
   $('pause').textContent = mode === 'paused' ? 'Resume' : 'Pause';
   $('overlay').hidden = mode === 'playing';
@@ -265,7 +404,7 @@ function draw() {
   }
 
   // Body is one thick rounded line through the cell centers.
-  ctx.strokeStyle = color('--leaf');
+  ctx.strokeStyle = color('--snake');
   ctx.lineWidth = cell * .76;
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.beginPath();
@@ -290,6 +429,7 @@ function resize() {
 
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (viewName() !== 'play') return;
   const key = e.key.toLowerCase();
   if (KEYS[key]) { e.preventDefault(); turn(KEYS[key]); return; }
   // A focused button or link handles Space and Enter itself.
@@ -336,7 +476,18 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 addEventListener('blur', pause);
 new ResizeObserver(resize).observe(canvas);
 
+$('options').addEventListener('change', e => {
+  options[e.target.name] = e.target.value;
+  save(OPTIONS_KEY, options);
+  applyOptions();
+  e.target.name === 'color' ? draw() : reset();
+});
+addEventListener('hashchange', showView);
+
+applyOptions();
 reset();
+renderScores();
+showView();
 resize();
 
 // Keep a game in progress if the hosting page reloads with a new version.
